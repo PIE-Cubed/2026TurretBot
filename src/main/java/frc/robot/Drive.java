@@ -373,7 +373,7 @@ public class Drive {
         Rotation2d fieldRotation;
 
         if (isRedAlliance) {
-            fieldRotation = getPose().getRotation().rotateBy(new Rotation2d(180));
+            fieldRotation = getPose().getRotation().rotateBy(Rotation2d.fromDegrees(180));
         } else {
             fieldRotation = getPose().getRotation();
         }
