@@ -367,7 +367,7 @@ public class Drive {
         ChassisSpeeds robotSpeeds = new ChassisSpeeds(
             forwardMPS / SwerveModule.MAX_DRIVE_VEL_MPS,
             strafeMPS / SwerveModule.MAX_DRIVE_VEL_MPS,
-            rotateDPS / Units.degreesToRadians(SwerveModule.MAX_ROTATE_VEL_DPS)
+            rotateDPS / SwerveModule.MAX_ROTATE_VEL_DPS // TODO retune auton PIDs
         );
 
         Rotation2d fieldRotation;
