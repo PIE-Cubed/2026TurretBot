@@ -212,7 +212,7 @@ public class Shooter {
         leftMotorConfig.closedLoop
             .pid(RIGHT_P/12, RIGHT_I/12, RIGHT_D/12)
             .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
-            .feedForward.kV(LEFT_F);
+            .feedForward.kV(0);
 
         leftInbuiltPIDController = leftMotor.getClosedLoopController();
 
@@ -225,7 +225,7 @@ public class Shooter {
         rightMotorConfig.closedLoop
             .pid(RIGHT_P/12, RIGHT_I/12, RIGHT_D/12)
             .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
-            .feedForward.kV(RIGHT_F);
+            .feedForward.kV(0);
 
         rightInbuiltPIDController = rightMotor.getClosedLoopController();
 
