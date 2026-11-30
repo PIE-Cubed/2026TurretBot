@@ -4,19 +4,20 @@ import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.Vector;
-import edu.wpi.first.math.geometry.Pose2d;
+// import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
+// import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.geometry.Translation3d;
+// import edu.wpi.first.math.geometry.Translation2d;
+// import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.math.util.Units;
 import java.util.ArrayList;
 import java.util.List;
-
-import java.awt.Shape;
-import java.awt.geom.*;
+// import java.util.Optional;
+// import java.awt.Shape;
+// import java.awt.geom.*;
 
 import org.photonvision.EstimatedRobotPose;
 import org.photonvision.PhotonCamera;
@@ -74,12 +75,6 @@ public class Odometry {
         new Rotation3d(Units.degreesToRadians(0), Units.degreesToRadians(-18), Units.degreesToRadians(63.849193))
     );
 
-    // Vision estimators
-    private PhotonPoseEstimator camera1PoseEstimator; // Photon Vision estimators
-    private PhotonPoseEstimator camera2PoseEstimator; //
-    private PhotonPoseEstimator camera3PoseEstimator; //
-    private PhotonPoseEstimator camera4PoseEstimator; //
-
     // Photon Vision cameras
     private static PhotonCamera camera1;
     private List<PhotonPipelineResult> camera1Results;
@@ -111,31 +106,12 @@ public class Odometry {
         camera3 = new PhotonCamera("FRCamera");
         camera4 = new PhotonCamera("FLCamera");
 
-        // Instantiate the pose estimators for each camera
-        camera1PoseEstimator = new PhotonPoseEstimator(
-            AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark), // Field selection
-            ROBOT_TO_CAMERA1 // Camera offset from robot
-        );
-
-        camera2PoseEstimator = new PhotonPoseEstimator(
-            AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark),
-            ROBOT_TO_CAMERA2
-        );
-        
-        camera3PoseEstimator = new PhotonPoseEstimator(
-            AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark),
-            ROBOT_TO_CAMERA3
-        );
-
-        camera4PoseEstimator = new PhotonPoseEstimator(
-            AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark),
-            ROBOT_TO_CAMERA4
-        );
-
-        camera1Package = new CameraPackage(camera1, camera1PoseEstimator, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
-        camera2Package = new CameraPackage(camera2, camera2PoseEstimator, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
-        camera3Package = new CameraPackage(camera3, camera3PoseEstimator, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
-        camera4Package = new CameraPackage(camera4, camera4PoseEstimator, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
+        // Instantiate CameraPackages
+        // CameraPackage creates a PhotonPoseEstimator in the backend instead of here in order to make code more readable.
+        camera1Package = new CameraPackage(camera1, ROBOT_TO_CAMERA1, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
+        camera2Package = new CameraPackage(camera2, ROBOT_TO_CAMERA2, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
+        camera3Package = new CameraPackage(camera3, ROBOT_TO_CAMERA3, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
+        camera4Package = new CameraPackage(camera4, ROBOT_TO_CAMERA4, AMBIGUITY_CUTOFF, MAX_YAW_RATE_DEGREES);
     }
 
     /**
@@ -209,107 +185,6 @@ public class Odometry {
     }
 
     /**
-     * @return
-     * <p> Distance from the camera to the nearest/best target.
-     * <p> X = forward, Y = left, Z = up. Distance is measured in meters.
-     * <p> Rotation (when measured in degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
-     */
-    public Transform3d getAprilTagDistanceToCameraMetric() {
-        if (latestResult == null) {
-            return null;
-        }
-
-        if (!latestResult.hasTargets()) {
-            return null;
-        }
-
-        Transform3d nonRotated = latestResult.getBestTarget().getBestCameraToTarget().inverse();
-
-        return new Transform3d(
-            nonRotated.getTranslation(),
-            nonRotated.getRotation().rotateBy(new Rotation3d(0, 0, Units.degreesToRadians(180)))
-        );
-    }
-
-    /**
-     * @return
-     * <p> Distance from the camera to the nearest/best target.
-     * <p> X = forward, Y = left, Z = up. Distance is measured in inches.
-     * <p> Rotation (when measured in degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
-     */
-    public Transform3d getAprilTagDistanceToCamera() {
-        Transform3d metricTransform = getAprilTagDistanceToCameraMetric();
-
-        if (metricTransform == null) {
-            return null;
-        }
-
-        return new Transform3d(
-            (Units.metersToInches(metricTransform.getX())),
-            (Units.metersToInches(metricTransform.getY())),
-            (Units.metersToInches(metricTransform.getZ())),
-            metricTransform.getRotation()
-        );
-    }
-
-    /**
-     * @return
-     * Distance from the robot to the nearest/best target (camera POV).
-     * X = forward, Y = left, Z = up. Distance is measured in meters.
-     * Rotation (when measured from degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
-     */
-    public Transform3d getAprilTagDistanceMetric() {
-        if (getAprilTagDistanceToCameraMetric() == null) {
-            return null;
-        }
-
-        return getAprilTagDistanceToCameraMetric().plus(ROBOT_TO_CAMERA1.inverse());
-    }
-
-    /**
-     * @return
-     * Distance from the robot to the nearest/best target (camera POV).
-     * X = forward, Y = left, Z = up. Distance is measured in inches.
-     * Rotation (when measured from degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
-     */
-    public Transform3d getAprilTagDistance() {
-        if (getAprilTagDistanceToCamera() == null) {
-            return null;
-        }
-
-        return getAprilTagDistanceToCamera().plus(ROBOT_TO_CAMERA1.inverse());
-    }
-
-    /**
-     * @return
-     * The rotation of the robot relative to the tag (0 is parallel to the tag & positive is clockwise)
-     */
-    public Rotation2d robotToTagRotation() {
-        if (getAprilTagDistanceMetric() == null) {
-            return null;
-        }
-
-        return getAprilTagDistanceMetric().getRotation().toRotation2d();
-    }
-
-    /**
-     * This should be tested at some point (if used)
-     * @return
-     * The rotation of the robot relative to the tag (0 is pointing at the tag & positive is clockwise)
-     */
-    public Rotation2d robotPointingToTagRotation() {
-        if (getAprilTagDistance() == null) {
-            return null;
-        }
-
-        // photonVision doesn't give this as a function (unlike the limelight) and we need
-        // to calculate it manually via trigonometry
-        double theta = Math.atan2(getAprilTagDistance().getY(), getAprilTagDistance().getX());
-
-        return new Rotation2d(theta);
-    }
-
-    /**
      * Gets every tag seen by each camera. May contain duplicates of the same tag.
      * @return A list of each tag seen by each camera.
      */
@@ -348,6 +223,130 @@ public class Odometry {
         return !getAllTags().isEmpty();
     }
 
+    /*************************/
+    /* DEPRECATED CODE BELOW */
+    /*************************/
+
+    /**
+     * @return
+     * <p> Distance from the camera to the nearest/best target.
+     * <p> X = forward, Y = left, Z = up. Distance is measured in meters.
+     * <p> Rotation (when measured in degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
+     * <p> This code is <b> deprecated. </b> This uses old code and will return null.
+     */
+    @Deprecated
+    public Transform3d getAprilTagDistanceToCameraMetric() {
+        if (latestResult == null) {
+            return null;
+        }
+
+        if (!latestResult.hasTargets()) {
+            return null;
+        }
+
+        Transform3d nonRotated = latestResult.getBestTarget().getBestCameraToTarget().inverse();
+
+        return new Transform3d(
+            nonRotated.getTranslation(),
+            nonRotated.getRotation().rotateBy(new Rotation3d(0, 0, Units.degreesToRadians(180)))
+        );
+    }
+
+    /**
+     * @return
+     * <p> Distance from the camera to the nearest/best target.
+     * <p> X = forward, Y = left, Z = up. Distance is measured in inches.
+     * <p> Rotation (when measured in degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
+     * <p> This code is <b> deprecated. </b> This uses old code and will return null.
+     */
+    @Deprecated
+    public Transform3d getAprilTagDistanceToCamera() {
+        Transform3d metricTransform = getAprilTagDistanceToCameraMetric();
+
+        if (metricTransform == null) {
+            return null;
+        }
+
+        return new Transform3d(
+            (Units.metersToInches(metricTransform.getX())),
+            (Units.metersToInches(metricTransform.getY())),
+            (Units.metersToInches(metricTransform.getZ())),
+            metricTransform.getRotation()
+        );
+    }
+
+    /**
+     * @return
+     * <p> Distance from the robot to the nearest/best target (camera POV).
+     * X = forward, Y = left, Z = up. Distance is measured in meters.
+     * <p> Rotation (when measured from degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
+     * <p> This code is <b> deprecated. </b> This uses old code and will return null.
+     */
+    @Deprecated
+    public Transform3d getAprilTagDistanceMetric() {
+        if (getAprilTagDistanceToCameraMetric() == null) {
+            return null;
+        }
+
+        return getAprilTagDistanceToCameraMetric().plus(ROBOT_TO_CAMERA1.inverse());
+    }
+
+    /**
+     * @return
+     * <p> Distance from the robot to the nearest/best target (camera POV).
+     * X = forward, Y = left, Z = up. Distance is measured in inches.
+     * <p> Rotation (when measured from degrees) stretches from -180 to 180, when the tag is parallel to the camera the angle is 0.
+     * <p> This code is <b> deprecated. </b> This uses old code and will return null.
+     */
+    @Deprecated
+    public Transform3d getAprilTagDistance() {
+        if (getAprilTagDistanceToCamera() == null) {
+            return null;
+        }
+
+        return getAprilTagDistanceToCamera().plus(ROBOT_TO_CAMERA1.inverse());
+    }
+
+    /**
+     * @return
+     * The rotation of the robot relative to the tag (0 is parallel to the tag & positive is clockwise)
+     * <p> This code is <b> deprecated. </b> This uses old code and will return null.
+     */
+    @Deprecated
+    public Rotation2d getRobotToTagRotation() {
+        if (getAprilTagDistanceMetric() == null) {
+            return null;
+        }
+
+        return getAprilTagDistanceMetric().getRotation().toRotation2d();
+    }
+
+    /**
+     * This should be tested at some point (if used)
+     * @return
+     * The rotation of the robot relative to the tag (0 is pointing at the tag & positive is clockwise)
+     * <p> This code is <b> deprecated. </b> This uses old code and will return null.
+     */
+    @Deprecated
+    public Rotation2d getRrobotPointingToTagRotation() {
+        if (getAprilTagDistance() == null) {
+            return null;
+        }
+
+        // photonVision doesn't give this as a function (unlike the limelight) and we need
+        // to calculate it manually via trigonometry
+        double theta = Math.atan2(getAprilTagDistance().getY(), getAprilTagDistance().getX());
+
+        return new Rotation2d(theta);
+    }
+
+    /*************************/
+    /* CAMERA HANDLERS BELOW */
+    /*************************/
+
+    /**
+     * A class containing the camera and pose estimator that handles the many nested if statements required to update pose.
+     */
     public static class CameraPackage {
         private PhotonCamera camera;
         private PhotonPoseEstimator poseEstimator;
@@ -358,14 +357,30 @@ public class Odometry {
         private EstimatedRobotPose currentPose;
         private List<PhotonPipelineResult> cameraResults;
 
+        /**
+         * Instantiator.
+         * @param camera 
+         * The PhotonCamera that should be used to update the pose estimator.
+         * @param cameraOffset 
+         * The camera offset from the center of the robot.
+         * @param ambiguityCutoff 
+         * The ambiguity cutoff for an AprilTag to be considered for pose, with a range from 0 to 1.
+         * A cutoff of 0.1 will disregard any tags that have an ambiguity higher than 0.1.
+         * (Higher ambiguity = worse pose accuracy)
+         * @param maxYawRateDegrees 
+         * The max yaw rate that the robot can acheive before we assume motion blur is affecting tag readings.
+         */
         public CameraPackage(
             PhotonCamera camera, 
-            PhotonPoseEstimator poseEstimator, 
+            Transform3d cameraOffset,
             double ambiguityCutoff, 
             double maxYawRateDegrees
         ) {
             this.camera = camera;
-            this.poseEstimator = poseEstimator;
+            this.poseEstimator = new PhotonPoseEstimator(
+                AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltAndymark), 
+                cameraOffset
+            );
             this.ambiguityCutoff = ambiguityCutoff;
             this.maxYawRateDegrees = maxYawRateDegrees;
         }
@@ -382,8 +397,6 @@ public class Odometry {
             if (cameraResults != null) { // If the camera hasn't connected yet this can be null
                 if (!cameraResults.isEmpty()) { // Has the camera processed any new results?
                     PhotonPipelineResult newResult = cameraResults.get(cameraResults.size() - 1); // Getting newest result
-
-                    latestResult = newResult;
 
                     if (newResult.hasTargets()) { // Does the camera see any targets?
                         tagCount += newResult.targets.size();
@@ -405,8 +418,6 @@ public class Odometry {
                                 currentPose = poseEstimator.estimateLowestAmbiguityPose(newResult).orElse(null);
                             }
                         }
-                        // System.out.println("camera1RobotPose" + camera1RobotPose.estimatedPose);
-                        // Logger.logStruct("camera1Results", camera1RobotPose.estimatedPose);
                     } else {
                         currentPose = null;
                     }
@@ -427,256 +438,276 @@ public class Odometry {
         }
     }
 
-    public static class ObjectDetector{
-        private PhotonCamera camera;
-        private Transform3d cameraOffset;
-        private int minimumHerdFuel;
-        private double maxHerdPieceDistance;
+    // public static class ObjectDetector{
+    //     private PhotonCamera camera;
+    //     private Transform3d cameraOffset;
+    //     private int minimumHerdFuel;
+    //     private double maxHerdPieceDistance;
 
-        private ArrayList<Pose2d> objectPositions;
+    //     private ArrayList<Pose2d> objectPositions;
 
-        public ObjectDetector(
-            PhotonCamera camera,
-            Transform3d cameraOffset,
-            int minimumHerdFuel,
-            double maxHerdPieceDistance
-        ) {
-            this.camera = camera;
-            this.cameraOffset = cameraOffset;
-            this.minimumHerdFuel = minimumHerdFuel;
-            this.maxHerdPieceDistance = maxHerdPieceDistance;
+    //     public ObjectDetector(
+    //         PhotonCamera camera,
+    //         Transform3d cameraOffset,
+    //         int minimumHerdFuel,
+    //         double maxHerdPieceDistance
+    //     ) {
+    //         this.camera = camera;
+    //         this.cameraOffset = cameraOffset;
+    //         this.minimumHerdFuel = minimumHerdFuel;
+    //         this.maxHerdPieceDistance = maxHerdPieceDistance;
 
-            objectPositions = new ArrayList<>();
-        }
+    //         objectPositions = new ArrayList<>();
+    //     }
 
-        public ArrayList<Pose2d> getObjectPositions() {
-            return new ArrayList<>(objectPositions);
-        }
+    //     public ArrayList<Pose2d> getObjectPositions() {
+    //         return new ArrayList<>(objectPositions);
+    //     }
 
-        /**
-         * Groups objects that are closer than the max herd piece distance into herds,
-         * represented by a Pose2d[] containing two target poses for OTF drive ordered closest first.
-         * @return
-         */
-        public ArrayList<Pose2d[]> getAllHerds() {
-            ArrayList<ArrayList<Pose2d>> herdList = new ArrayList<>();
+    //     /**
+    //      * Groups objects that are closer than the max herd piece distance into herds,
+    //      * represented by a Pose2d[] containing two target poses for OTF drive ordered closest first.
+    //      * @return
+    //      */
+    //     public ArrayList<Pose2d[]> getAllHerds() {
+    //         ArrayList<ArrayList<Pose2d>> herdList = new ArrayList<>();
 
-            // check if there are enough objects in FOV to constitute a herd at all
-            if (objectPositions.size() >= minimumHerdFuel) {
-                // clone the list of object positions so i can remove fuel i've already looked at
-                ArrayList<Pose2d> clonedPositions = new ArrayList<>(objectPositions);
+    //         // check if there are enough objects in FOV to constitute a herd at all
+    //         if (objectPositions.size() >= minimumHerdFuel) {
+    //             // clone the list of object positions so i can remove fuel i've already looked at
+    //             ArrayList<Pose2d> clonedPositions = new ArrayList<>(objectPositions);
 
-                // group fuel together into herds
-                while (0 < clonedPositions.size()) {
-                    ArrayList<Pose2d> currHerd = new ArrayList<>();
+    //             // group fuel together into herds
+    //             while (0 < clonedPositions.size()) {
+    //                 ArrayList<Pose2d> currHerd = new ArrayList<>();
 
-                    // runs groupHerds until it returns false (nothing left to group)
-                    while (groupHerds(clonedPositions, currHerd));
-                }
-            }
-            else {
-                // not enough fuel in FOV to even try, return null and let Drive.java handle it
-                return null;
-            }
+    //                 // runs groupHerds until it returns false (nothing left to group)
+    //                 while (groupHerd(clonedPositions, currHerd));
 
-            // remove any herds that don't have enough fuel
-            for (ArrayList<Pose2d> i : herdList) {
-                if (i.size() < minimumHerdFuel) {
-                    herdList.remove(i);
-                }
-            }
+    //                 herdList.add(currHerd);
+    //             }
+    //         }
+    //         else {
+    //             // not enough fuel in FOV to even try, return null and let Drive.java handle it
+    //             return new ArrayList<>();
+    //         }
 
-            Translation2d currTranslation = Drive.getPose().getTranslation();
+    //         // remove any herds that don't have enough fuel
+    //         for (ArrayList<Pose2d> i : herdList) {
+    //             if (i.size() < minimumHerdFuel) {
+    //                 herdList.remove(i);
+    //             }
+    //         }
 
-            // sort list of herds based on how far they are from the robot
-            herdList.sort(
-                (p1, p2) -> Double.compare(
-                    getHerdBoundBoxCenters(p1)[0].getTranslation().getDistance(currTranslation), 
-                    getHerdBoundBoxCenters(p2)[0].getTranslation().getDistance(currTranslation)
-                )
-            );
+    //         herdList.removeIf();
 
-            ArrayList<Pose2d[]> allHerdCenters = new ArrayList<>();
+    //         Translation2d currTranslation = Drive.getPose().getTranslation();
 
-            for (ArrayList<Pose2d> i : herdList) {
-                allHerdCenters.add(getHerdBoundBoxCenters(i));
-            }
+    //         // sort list of herds based on how far they are from the robot
+    //         herdList.sort(
+    //             (p1, p2) -> Double.compare(
+    //                 getHerdBoundBoxCenters(p1)[0].getTranslation().getDistance(currTranslation), 
+    //                 getHerdBoundBoxCenters(p2)[0].getTranslation().getDistance(currTranslation)
+    //             )
+    //         );
 
-            return allHerdCenters;
-        }
+    //         ArrayList<Pose2d[]> allHerdCenters = new ArrayList<>();
 
-        /**
-         * @return true if anything was grouped, otherwise false
-         */
-        private boolean groupHerds(ArrayList<Pose2d> nonGrouped, ArrayList<Pose2d> currHerd) {
-            boolean changed = false;
+    //         for (ArrayList<Pose2d> i : herdList) {
+    //             allHerdCenters.add(getHerdBoundBoxCenters(i));
+    //         }
 
-            for (Pose2d x : nonGrouped) {
-                if (0 == currHerd.size()) {
-                    currHerd.add(x);
-                    nonGrouped.remove(x);
+    //         return allHerdCenters;
+    //     }
 
-                    changed = true;
-                }
-                else {
-                    for (Pose2d y : currHerd) {
-                        if (x.getTranslation().getDistance(y.getTranslation()) <= maxHerdPieceDistance) {
-                            currHerd.add(x);
-                            nonGrouped.remove(x);
+    //     /**
+    //      * @return true if anything was grouped, otherwise false
+    //      */
+    //     private List<List<Pose2d>> groupHerd() {
+    //         List<List<Pose2d>> herds = new ArrayList<>();
+    //         List<Pose2d> remaining = new ArrayList<>(objectPositions);
 
-                            changed = true;
-                            break;
-                        }
-                    }
-                }
-            }
+    //         while (!remaining.isEmpty()) {
+    //             List<Pose2d> herd = new ArrayList<>();
+    //             herd.add(remaining.remove(remaining.size() - 1));
 
-            return changed;
-        }
+    //             // herd grows while we iterate by index, so new members get expanded too
+    //             for (int i = 0; i < herd.size(); i++) {
+    //                 Translation2d a = herd.get(i).getTranslation();
+    //                 for (int j = remaining.size() - 1; j >= 0; j--) {
+    //                     if (a.getDistance(remaining.get(j).getTranslation()) <= maxHerdPieceDistance) {
+    //                         herd.add(remaining.remove(j));
+    //                     }
+    //                 }
+    //             }
+    //             if (herd.size() >= minimumHerdFuel) herds.add(herd);
+    //         }
+    //         return herds;
+    //     }
 
-        /**
-         * Gets the centers of the shorter sides of the herd (calculated as a rectangle)
-         * @param herd The herd to return the centers of
-         * @return 
-         * The centers in the order of [close, far]
-         */
-        private Pose2d[] getHerdBoundBoxCenters(ArrayList<Pose2d> herd) {
-            Path2D herdShape = new Path2D.Double();
+    //     /**
+    //      * Gets the centers of the shorter sides of the herd (calculated as a rectangle)
+    //      * @param herd The herd to return the centers of
+    //      * @return 
+    //      * The centers in the order of [close, far]
+    //      */
+    //     private Pose2d[] getHerdBoundBoxCenters(ArrayList<Pose2d> herd) {
+    //         Path2D herdShape = new Path2D.Double();
 
-            for (int i = 0; i < herd.size(); i++) {
-                herdShape.append((Shape) new Point2D.Double(herd.get(i).getX(), herd.get(i).getY()), (i != 0));
-            }
+    //         for (int i = 0; i < herd.size(); i++) {
+    //             herdShape.append((Shape) new Point2D.Double(herd.get(i).getX(), herd.get(i).getY()), (i != 0));
+    //         }
 
-            ArrayList<Rotation2d> lineAngles = new ArrayList<>();
+    //         ArrayList<Rotation2d> lineAngles = new ArrayList<>();
 
-            Translation2d prevObj = null;
+    //         Translation2d prevObj = null;
 
-            for (Pose2d objPose : herd) {
-                Translation2d currObj = objPose.getTranslation();
+    //         for (Pose2d objPose : herd) {
+    //             Translation2d currObj = objPose.getTranslation();
 
-                if (prevObj != null) {
-                    lineAngles.add(currObj.minus(prevObj).getAngle());
-                }
-                else {
-                    prevObj = currObj;
-                }
-            }
+    //             if (prevObj != null) {
+    //                 lineAngles.add(currObj.minus(prevObj).getAngle());
+    //             }
+    //             else {
+    //                 prevObj = currObj;
+    //             }
+    //         }
 
-            Area smallestBound = new Area();
-            double smallestBoundArea = Double.MAX_VALUE;
+    //         Area smallestBound = new Area();
+    //         double smallestBoundArea = Double.MAX_VALUE;
 
-            for (Rotation2d currLineAngle : lineAngles) {
-                Shape rotatedHerd = herdShape.createTransformedShape(AffineTransform.getRotateInstance(currLineAngle.getRadians()));
+    //         for (Rotation2d currLineAngle : lineAngles) {
+    //             Shape rotatedHerd = herdShape.createTransformedShape(AffineTransform.getRotateInstance(currLineAngle.getRadians()));
 
-                Rectangle2D currentBound = rotatedHerd.getBounds2D();
-                double currentBoundArea = currentBound.getWidth() * currentBound.getHeight();
+    //             Rectangle2D currentBound = rotatedHerd.getBounds2D();
+    //             double currentBoundArea = currentBound.getWidth() * currentBound.getHeight();
                 
-                if (currentBoundArea < smallestBoundArea) {
-                    smallestBound = new Area(currentBound).createTransformedArea(
-                        AffineTransform.getRotateInstance(currLineAngle.getRadians() * -1)
-                    );
-                    smallestBoundArea = currentBoundArea;
-                }
-            }
+    //             if (currentBoundArea < smallestBoundArea) {
+    //                 smallestBound = new Area(currentBound).createTransformedArea(
+    //                     AffineTransform.getRotateInstance(currLineAngle.getRadians() * -1)
+    //                 );
+    //                 smallestBoundArea = currentBoundArea;
+    //             }
+    //         }
 
-            PathIterator boundIterator = smallestBound.getPathIterator(null);
+    //         PathIterator boundIterator = smallestBound.getPathIterator(null);
 
-            ArrayList<Translation2d> corners = new ArrayList<>();
+    //         ArrayList<Translation2d> corners = new ArrayList<>();
 
-            while (!boundIterator.isDone()) {
-                double[] currCorner = new double[] {};
-                boundIterator.currentSegment(currCorner);
-                corners.add(new Translation2d(currCorner[0], currCorner[1]));
-            }
+    //         while (!boundIterator.isDone()) {
+    //             double[] currCorner = new double[] {};
+    //             boundIterator.currentSegment(currCorner);
+    //             corners.add(new Translation2d(currCorner[0], currCorner[1]));
+    //         }
 
-            ArrayList<Translation2d> lineMiddles = new ArrayList<>();
+    //         ArrayList<Translation2d> lineMiddles = new ArrayList<>();
 
-            for (int i = 0; i >= 4; i++) {
-                Translation2d currCorner = corners.get(i);
-                // if i+1 is 4 then next corner should be index 0
-                Translation2d nextCorner = corners.get(((i + 1) >+ 4) ? 0 : (i + 1));
+    //         for (int i = 0; i >= 4; i++) {
+    //             Translation2d currCorner = corners.get(i);
+    //             // if i+1 is 4 then next corner should be index 0
+    //             Translation2d nextCorner = corners.get(((i + 1) >+ 4) ? 0 : (i + 1));
 
-                lineMiddles.add(currCorner.interpolate(nextCorner, 0.5));
-            }
+    //             lineMiddles.add(currCorner.interpolate(nextCorner, 0.5));
+    //         }
 
-            double line1Length = corners.get(0).getDistance(lineMiddles.get(0));
-            double line2Length = corners.get(0).getDistance(lineMiddles.get(0));
+    //         double line1Length = corners.get(0).getDistance(lineMiddles.get(0));
+    //         double line2Length = corners.get(0).getDistance(lineMiddles.get(0));
 
-            if (line1Length <= line2Length) {
-                lineMiddles.remove(3); // lines 3 and 1 are the longer sides
-                lineMiddles.remove(1);
-            }
-            else {
-                lineMiddles.remove(2); // lines 2 and 0 are the longer sides
-                lineMiddles.remove(0);
-            }
+    //         if (line1Length <= line2Length) {
+    //             lineMiddles.remove(3); // lines 3 and 1 are the longer sides
+    //             lineMiddles.remove(1);
+    //         }
+    //         else {
+    //             lineMiddles.remove(2); // lines 2 and 0 are the longer sides
+    //             lineMiddles.remove(0);
+    //         }
 
-            double center1Dist = lineMiddles.get(0).getDistance(Drive.getPose().getTranslation());
-            double center2Dist = lineMiddles.get(1).getDistance(Drive.getPose().getTranslation());
+    //         double center1Dist = lineMiddles.get(0).getDistance(Drive.getPose().getTranslation());
+    //         double center2Dist = lineMiddles.get(1).getDistance(Drive.getPose().getTranslation());
 
-            if (center1Dist <= center2Dist) {
-                Rotation2d thruAngle = lineMiddles.get(1).minus(lineMiddles.get(0)).getAngle();
+    //         if (center1Dist <= center2Dist) {
+    //             Rotation2d thruAngle = lineMiddles.get(1).minus(lineMiddles.get(0)).getAngle();
 
-                return new Pose2d[] {
-                    new Pose2d(lineMiddles.get(0), thruAngle),
-                    new Pose2d(lineMiddles.get(1), thruAngle)
-                };
-            }
-            else {
-                Rotation2d thruAngle = lineMiddles.get(0).minus(lineMiddles.get(1)).getAngle();
+    //             return new Pose2d[] {
+    //                 new Pose2d(lineMiddles.get(0), thruAngle),
+    //                 new Pose2d(lineMiddles.get(1), thruAngle)
+    //             };
+    //         }
+    //         else {
+    //             Rotation2d thruAngle = lineMiddles.get(0).minus(lineMiddles.get(1)).getAngle();
 
-                return new Pose2d[] {
-                    new Pose2d(lineMiddles.get(1), thruAngle),
-                    new Pose2d(lineMiddles.get(0), thruAngle)
-                };
-            }
-        }
+    //             return new Pose2d[] {
+    //                 new Pose2d(lineMiddles.get(1), thruAngle),
+    //                 new Pose2d(lineMiddles.get(0), thruAngle)
+    //             };
+    //         }
+    //     }
 
-        public Pose2d getClosestObject() {
-            return objectPositions.get(0);
-        }
+    //     public Optional<Pose2d> getClosestObject() {
+    //         return Optional.ofNullable(objectPositions.get(0));
+    //     }
 
-        /**
-         * Call once per loop
-         */
-        public void update() {
-            objectPositions.clear();
-            List<PhotonPipelineResult> results = camera.getAllUnreadResults();
-            PhotonPipelineResult latestResult = results.get(results.size() - 1);
+    //     /**
+    //      * Call once per loop
+    //      */
+    //     public void update() {
+    //         objectPositions.clear();
 
-            for (PhotonTrackedTarget target : latestResult.getTargets()) {
-                Pose2d location = getFieldLocationOfObject(target);
+    //         List<PhotonPipelineResult> results = camera.getAllUnreadResults();
+            
+    //         if (results != null) {
+    //             PhotonPipelineResult latestResult = results.get(results.size() - 1);
 
-                if (location != null) {
-                    objectPositions.add(location);
-                }
-            }
+    //             for (PhotonTrackedTarget target : latestResult.getTargets()) {
+    //                 Pose2d location = getFieldLocationOfObject(target);
 
-            Translation2d currTranslation = Drive.getPose().getTranslation();
+    //                 if (location != null) {
+    //                     objectPositions.add(location);
+    //                 }
+    //             }
 
-            // sort the list of object positions based on their distance to the robot
-            objectPositions.sort(
-                (p1, p2) -> Double.compare(
-                    p1.getTranslation().getDistance(currTranslation), p2.getTranslation().getDistance(currTranslation)));
-        }
+    //             Translation2d currTranslation = Drive.getPose().getTranslation();
 
-        private Pose2d getFieldLocationOfObject(PhotonTrackedTarget target) {
-            double yaw = target.getYaw();
-            double pitch = target.getPitch();
+    //             // sort the list of object positions based on their distance to the robot
+    //             objectPositions.sort(
+    //                 (p1, p2) -> Double.compare(
+    //                     p1.getTranslation().getDistance(currTranslation), p2.getTranslation().getDistance(currTranslation)));
+    //         }
+    //     }
 
-            Transform3d cameraOffsetWithInput = cameraOffset.plus(new Transform3d(Translation3d.kZero, new Rotation3d(0, pitch, yaw)));
-            if (cameraOffsetWithInput.getRotation().getY() < 0) {
-                return null;
-            }
+    //     private Pose2d getFieldLocationOfObject(PhotonTrackedTarget target) {
+    //         double ballRadiusMeters = Units.inchesToMeters(3);
 
-            double adjustedHeight = cameraOffsetWithInput.getZ() - Units.inchesToMeters(6/2); // TODO make this work for other game pieces than this year's fuel
-            double distance = Math.tan(Math.PI/2 - cameraOffsetWithInput.getRotation().getY()) * adjustedHeight;
+    //         // pitch needs to be inverted to align photonvision with WPILib
+    //         Rotation3d cameraToObjectAngle = new Rotation3d(
+    //             0,
+    //             -Units.degreesToRadians(target.getPitch()),
+    //             Units.degreesToRadians(target.getYaw()));
 
-            Translation2d robotToFuel = new Translation2d(distance, Rotation2d.fromRadians(cameraOffsetWithInput.getRotation().getZ()));
+    //         // unit ray pointing from the camera toward the ball
+    //         Translation3d rayInCameraFrame = new Translation3d(1, 0, 0).rotateBy(cameraToObjectAngle);
+    //         Translation3d rayInRobotFrame = rayInCameraFrame.rotateBy(cameraOffset.getRotation());
 
-            Pose2d fieldLocation = new Pose2d(Drive.getPose().getTranslation().plus(robotToFuel), Rotation2d.kZero);
+    //         // ray points up or level, so it never reaches the ball's height
+    //         if (rayInRobotFrame.getZ() >= 0) {
+    //             return null;
+    //         }
 
-            return fieldLocation;
-        }
-    }
+    //         // how far along the ray to travel to reach the ball's center height
+    //         double rayLengthToObject = (ballRadiusMeters - cameraOffset.getZ()) / rayInRobotFrame.getZ();
+
+    //         Translation2d cameraOffsetTranslation2D = cameraOffset.getTranslation().toTranslation2d();
+    //         Translation2d cameraToObject = new Translation2d(
+    //             rayInRobotFrame.getX() * rayLengthToObject,
+    //             rayInRobotFrame.getY() * rayLengthToObject);
+    //         Translation2d robotToBall = cameraOffsetTranslation2D.plus(cameraToObject);
+
+    //         // rotate/translate from robot frame into field frame
+    //         Translation2d objectFieldPosition = Drive.getPose()
+    //             .transformBy(new Transform2d(robotToBall, Rotation2d.kZero))
+    //             .getTranslation();
+
+    //         return new Pose2d(objectFieldPosition, Rotation2d.kZero);
+    //     }
+    // }
 }
