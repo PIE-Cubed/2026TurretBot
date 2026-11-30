@@ -934,20 +934,20 @@ public class Drive {
     public void log() {
         SmartDashboard.putNumber("currents/fl drive current",  frontLeft.getInputCurrents()[0]);
         SmartDashboard.putNumber("currents/fl rotate current",  frontLeft.getInputCurrents()[1]);
-        SmartDashboard.putNumber("currents/fr drive current",  frontLeft.getInputCurrents()[0]);
-        SmartDashboard.putNumber("currents/fr rotate current",  frontLeft.getInputCurrents()[1]);
-        SmartDashboard.putNumber("currents/bl drive current",  frontLeft.getInputCurrents()[0]);
-        SmartDashboard.putNumber("currents/bl rotate current",  frontLeft.getInputCurrents()[1]);
-        SmartDashboard.putNumber("currents/br drive current",  frontLeft.getInputCurrents()[0]);
-        SmartDashboard.putNumber("currents/br rotate current",  frontLeft.getInputCurrents()[1]);
+        SmartDashboard.putNumber("currents/fr drive current",  frontRight.getInputCurrents()[0]);
+        SmartDashboard.putNumber("currents/fr rotate current",  frontRight.getInputCurrents()[1]);
+        SmartDashboard.putNumber("currents/bl drive current",  backLeft.getInputCurrents()[0]);
+        SmartDashboard.putNumber("currents/bl rotate current",  backLeft.getInputCurrents()[1]);
+        SmartDashboard.putNumber("currents/br drive current",  backRight.getInputCurrents()[0]);
+        SmartDashboard.putNumber("currents/br rotate current",  backRight.getInputCurrents()[1]);
 
         Robot.totalCurrent += SmartDashboard.getNumber("currents/fl drive current",  frontLeft.getInputCurrents()[0]);
         Robot.totalCurrent += SmartDashboard.getNumber("currents/fl rotate current",  frontLeft.getInputCurrents()[1]);
-        Robot.totalCurrent += SmartDashboard.getNumber("currents/fr drive current",  frontLeft.getInputCurrents()[0]);
-        Robot.totalCurrent += SmartDashboard.getNumber("currents/fr rotate current",  frontLeft.getInputCurrents()[1]);
-        Robot.totalCurrent += SmartDashboard.getNumber("currents/bl drive current",  frontLeft.getInputCurrents()[0]);
-        Robot.totalCurrent += SmartDashboard.getNumber("currents/bl rotate current",  frontLeft.getInputCurrents()[1]);
-        Robot.totalCurrent += SmartDashboard.getNumber("currents/br drive current",  frontLeft.getInputCurrents()[0]);
-        Robot.totalCurrent += SmartDashboard.getNumber("currents/br rotate current",  frontLeft.getInputCurrents()[1]);
+        Robot.totalCurrent += SmartDashboard.getNumber("currents/fr drive current",  frontRight.getInputCurrents()[0]);
+        Robot.totalCurrent += SmartDashboard.getNumber("currents/fr rotate current",  frontRight.getInputCurrents()[1]);
+        Robot.totalCurrent += SmartDashboard.getNumber("currents/bl drive current",  backLeft.getInputCurrents()[0]);
+        Robot.totalCurrent += SmartDashboard.getNumber("currents/bl rotate current",  backLeft.getInputCurrents()[1]);
+        Robot.totalCurrent += SmartDashboard.getNumber("currents/br drive current",  backRight.getInputCurrents()[0]);
+        Robot.totalCurrent += SmartDashboard.getNumber("currents/br rotate current",  backRight.getInputCurrents()[1]);
     }
 }
