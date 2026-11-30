@@ -909,7 +909,7 @@ public class Drive {
                 swerveChassisSpeeds.vxMetersPerSecond, 
                 swerveChassisSpeeds.vyMetersPerSecond
             ).rotateBy(getPose().getRotation()),
-            Rotation2d.fromDegrees(navx.getAngularVel()[2].in(RadiansPerSecond))
+            Rotation2d.fromRadians(navx.getAngularVel()[2].in(RadiansPerSecond))
         );
 
         Logger.logStruct("currRobotSpeed", velocityMeters);
