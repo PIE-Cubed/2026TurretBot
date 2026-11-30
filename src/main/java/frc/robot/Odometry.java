@@ -390,7 +390,7 @@ public class Odometry {
 
             int tagCount = 0;
 
-            if (currentYawRateDegrees > maxYawRateDegrees) {
+            if (Math.abs(currentYawRateDegrees) > maxYawRateDegrees) {
                 currentPose = null;
             }
 
